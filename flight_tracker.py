@@ -5,7 +5,7 @@ price range the cheapest fare is in: <=7000, <=7500, <=8000, <=8500.
 
 Setup:
   pip install requests
-  Env vars: SERPAPI_KEY (your SearchApi.io key), NTFY_TOPIC (any unique secret name you choose)
+  Env vars: SEARCHAPI_KEY (or SERPAPI_KEY), NTFY_TOPIC (any unique secret name you choose)
 """
 import json
 import os
@@ -17,7 +17,7 @@ TIERS = [7000, 7500, 8000, 8500]
 STATE_FILE = "last_tier.json"
 NOTIFY_EVERY_RUN = True  # True = notify with the price on every run; False = only when range changes
 
-API_KEY = os.environ.get("SEARCHAPI_KEY") or os.environ["SERPAPI_KEY"]  # SearchApi.io key
+API_KEY = os.environ.get("SEARCHAPI_KEY") or os.environ["SERPAPI_KEY"]
 NTFY_TOPIC = os.environ["NTFY_TOPIC"]
 
 
@@ -38,10 +38,22 @@ def get_lowest_price():
     )
     r.raise_for_status()
     d = r.json()
-    flights = d.get("best_flights", []) + d.get("other_flights", [])
-    prices = [f["price"] for f in flights if isinstance(f.get("price"), (int, float))]
+
+    # SearchApi returns groups of flights; price is at the group level
+    prices = []
+    for group in d.get("best_flights", []) + d.get("other_flights", []):
+        p = group.get("price")
+        if isinstance(p, (int, float)):
+            prices.append(p)
+
     if not prices:
-        print("Response keys:", list(d.keys()))
+        print("No prices found. Response keys:", list(d.keys()))
+        # Print a snippet to help debug
+        for key in ("best_flights", "other_flights"):
+            sample = d.get(key, [])
+            if sample:
+                print(f"  First {key} entry keys:", list(sample[0].keys()))
+
     return min(prices) if prices else None
 
 
@@ -83,7 +95,7 @@ if __name__ == "__main__":
     price = get_lowest_price()
     print("Lowest price now:", price)
     if price is None:
-        raise SystemExit("No prices found")
+        raise SystemExit("No prices found — check response debug output above")
 
     tier = tier_for(price)
     if tier is not None:
@@ -92,9 +104,12 @@ if __name__ == "__main__":
         label = f"above Rs {TIERS[-1]}"
 
     if NOTIFY_EVERY_RUN:
-        send_alert(f"BLR to Indore, 24 Dec: Rs {price} ({label})")
+        send_alert(f"BLR→Indore, 24 Dec: Rs {price} ({label})")
         print("Notification sent.")
     elif tier is not None and tier != load_last():
-        send_alert(f"BLR to Indore, 24 Dec: Rs {price} ({label})")
-        print("Alert sent.")
+        send_alert(f"BLR→Indore, 24 Dec: Rs {price} ({label})")
+        print("Alert sent (tier changed).")
+    else:
+        print("No alert (tier unchanged).")
+
     save_last(tier)
