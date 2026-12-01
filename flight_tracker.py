@@ -5,7 +5,7 @@ price range the cheapest fare is in: <=7000, <=7500, <=8000, <=8500.
 
 Setup:
   pip install requests
-  Env vars: SEARCHAPI_KEY (or SERPAPI_KEY), NTFY_TOPIC (any unique secret name you choose)
+  Env vars: SERPAPI_KEY, NTFY_TOPIC (any unique secret name you choose)
 """
 import json
 import os
@@ -15,7 +15,7 @@ import requests
 ORIGIN, DESTINATION, DATE = "BLR", "IDR", "2026-12-24"
 TIERS = [7000, 7500, 8000, 8500]
 STATE_FILE = "last_tier.json"
-NOTIFY_EVERY_RUN = True  # True = notify with the price on every run; False = only when range changes
+NOTIFY_EVERY_RUN = True
 
 API_KEY = os.environ.get("SEARCHAPI_KEY") or os.environ["SERPAPI_KEY"]
 NTFY_TOPIC = os.environ["NTFY_TOPIC"]
@@ -23,23 +23,22 @@ NTFY_TOPIC = os.environ["NTFY_TOPIC"]
 
 def get_lowest_price():
     r = requests.get(
-        "https://www.searchapi.io/api/v1/search",
+        "https://serpapi.com/search",
         params={
             "engine": "google_flights",
-            "flight_type": "one_way",
+            "api_key": API_KEY,
+            "type": "1",
             "departure_id": ORIGIN,
             "arrival_id": DESTINATION,
             "outbound_date": DATE,
             "currency": "INR",
             "hl": "en",
         },
-        headers={"Authorization": f"Bearer {API_KEY}"},
         timeout=60,
     )
     r.raise_for_status()
     d = r.json()
 
-    # SearchApi returns groups of flights; price is at the group level
     prices = []
     for group in d.get("best_flights", []) + d.get("other_flights", []):
         p = group.get("price")
@@ -48,7 +47,6 @@ def get_lowest_price():
 
     if not prices:
         print("No prices found. Response keys:", list(d.keys()))
-        # Print a snippet to help debug
         for key in ("best_flights", "other_flights"):
             sample = d.get(key, [])
             if sample:
