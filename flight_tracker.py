@@ -27,6 +27,7 @@ def get_lowest_price():
         params={
             "engine": "google_flights",
             "api_key": API_KEY,
+            "type": "2",
             "departure_id": ORIGIN,
             "arrival_id": DESTINATION,
             "outbound_date": DATE,
