@@ -2,11 +2,11 @@ name: Flight price tracker
 
 on:
   schedule:
-    - cron: "0 */8 * * *"   # every 8 hours (UTC)
-  workflow_dispatch:         # lets you run it manually for testing
+    - cron: "0 * * * *"
+  workflow_dispatch:
 
 permissions:
-  contents: write            # needed to save last_tier.json
+  contents: write
 
 jobs:
   check:
